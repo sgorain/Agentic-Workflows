@@ -1,0 +1,510 @@
+{
+  "name": "BookRecommendationAgent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -672,
+        -288
+      ],
+      "id": "a9a88990-2be2-4010-8d4a-002107644616",
+      "name": "When chat message received",
+      "webhookId": "76463180-48d1-4e43-ba71-d7619df6bf62"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Gets my Hardcover reading history, including the descriptions of the books I read, my ratings, and the public rating",
+        "authentication": "headerAuth",
+        "endpoint": "https://api.hardcover.app/v1/graphql",
+        "query": "query MyQuery {\n  me {\n    user_books {\n      id\n      book {\n        title\n        description\n        rating\n      }\n      rating\n    }\n  }\n}\n",
+        "variables": "{}"
+      },
+      "type": "n8n-nodes-base.graphqlTool",
+      "typeVersion": 1.1,
+      "position": [
+        128,
+        -64
+      ],
+      "id": "05f8e305-e104-4c27-a3c8-642de85e7213",
+      "name": "getReadingHistory",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HIWsfCKWPxiJSVH6",
+          "name": "Hardcover"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "={\n  \"type\": \"object\",\n  \"properties\": {\n    \"book_themes\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"List of themes identified in the book.\"\n    },\n    \"associated_terms\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"List of words associated with the theme.\"\n    },\n    \"book_examples\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"List of books that fit with the theme, used as examples.\"\n    }\n  },\n  \"required\": [\"book_themes\", \"associated_terms\", \"book_examples\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -288,
+        160
+      ],
+      "id": "688ac118-fc03-45e1-8911-ba09146a0a92",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Identify the book themes that the user is interested in, based on {{ $json.chatInput }}\n\nThe possible book themes can be found in the notion database, {{ $json.properties.theme }}\n\nTo evaluate the relevance of a theme, look at associated terms, {{ $json.properties.associated_terms }} and identify whether it is fiction or not. \n\nIf not themes match {{ $json.chatInput }}, simply find one appropriate themes and 3 associated terms.",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -528,
+        -48
+      ],
+      "id": "3903fad2-0323-4e5f-b2af-82149297bf03",
+      "name": "BookThemeIdentifier"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=The user wants book recommendations. \nOutput a list of books which you would like to recommend, based on the following prompt: {{ $json.chatInput }}\n\nThe desired book themes identified are : {{ $json.output.book_themes }}, which are often, but not always, associated with, but not only, the words {{ $json.output.associated_terms }}. \n\nProvide 5 book recommendations. \nThe output should include, for each book: title, author, synopsis. \n\nDonot recommend books already read by the user, based on their reading history on Hardcover. \n\nOrder the recommendations in order of relevance and number them \n",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        32,
+        -272
+      ],
+      "id": "46bde200-a55e-4e15-9e0d-3beaf9ab45ee",
+      "name": "BookListGenerator"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -608,
+        144
+      ],
+      "id": "0e74a568-c9ef-43f1-b14c-65746f376d4a",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Jgt87bltYEhf0M9v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -240,
+        -272
+      ],
+      "id": "73fc0dd9-d273-4973-abdf-fc85f4c7b551",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -64
+      ],
+      "id": "8cb9265a-c14d-4b38-a3c3-7f6f9e089182",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Jgt87bltYEhf0M9v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "339c4b9c-7a56-80f5-966e-d14e8dbe7345",
+          "mode": "list",
+          "cachedResultName": "Book themes",
+          "cachedResultUrl": "https://www.notion.so/339c4b9c7a5680f5966ed14e8dbe7345"
+        },
+        "returnAll": true,
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notionTool",
+      "typeVersion": 2.2,
+      "position": [
+        -432,
+        160
+      ],
+      "id": "e83e713c-c93a-45c8-b192-b66098c99394",
+      "name": "Get many database pages in Notion",
+      "credentials": {
+        "notionApi": {
+          "id": "33AaxKLGoGsZla4X",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "message": "=Here are the books I found:\n\n{{ $json.output.books.map(book => `**${book.title}** by ${book.author}\\n> ${book.synopsis}`).join('\\n\\n') }}\n\nWould you like me to add any of these books to your notion list of toreads?",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        -272
+      ],
+      "id": "03438cc9-8e47-4fea-85ca-cddebbd0288f",
+      "name": "Chat",
+      "webhookId": "01f06729-b664-4cf8-bd13-11fc398c98ed"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"books\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"title\": { \"type\": \"string\" },\n          \"author\": { \"type\": \"string\" },\n          \"synopsis\": { \"type\": \"string\" }\n        },\n        \"required\": [\"title\", \"author\", \"synopsis\"]\n      }\n    }\n  },\n  \"required\": [\"books\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        288,
+        -64
+      ],
+      "id": "e7c7316d-e128-4c0f-8f5f-8223cba2259a",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        736,
+        -64
+      ],
+      "id": "fdccecc7-ae6a-43c9-9e17-cd40459d8b8b",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Jgt87bltYEhf0M9v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"books\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"title\": { \"type\": \"string\" },\n          \"author\": { \"type\": \"string\" },\n          \"synopsis\": { \"type\": \"string\" }\n        },\n        \"required\": [\"title\", \"author\", \"synopsis\"]\n      }\n    }\n  },\n  \"required\": [\"books\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        -80
+      ],
+      "id": "6ebaadaa-ed1e-4f21-ae8b-949a963fcd78",
+      "name": "Structured Output Parser2"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.books",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        -272
+      ],
+      "id": "f7490a94-4446-487b-a3e8-a246e14b7b37",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "value": "338c4b9c-7a56-80d0-995d-c86b4cf65415",
+          "mode": "list",
+          "cachedResultName": "Books",
+          "cachedResultUrl": "https://www.notion.so/338c4b9c7a5680d0995dc86b4cf65415"
+        },
+        "title": "={{ $json.title }}",
+        "simple": false,
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Author|rich_text",
+              "textContent": "={{ $json.author }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        -272
+      ],
+      "id": "8fca60ea-5e9f-4564-86c0-c52460bfb7ed",
+      "name": "AddBooksToNotion",
+      "credentials": {
+        "notionApi": {
+          "id": "33AaxKLGoGsZla4X",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "message": "=The following books are added to your list:\n{{ $('Split Out').item.json.title }}\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        1552,
+        -272
+      ],
+      "id": "01bd3108-3fd7-449f-9f67-4b1ea9988b01",
+      "name": "ConfirmSuccess",
+      "webhookId": "100770c3-c601-4814-a823-9abc4bf725ce"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=SOURCE DATA:\n{{ JSON.stringify($('BookListGenerator').item.json.output.books) }}\n\nINSTRUCTION:\nExtract the following books the user wants to add to notion : {{ $json.chatInput }}\nOutput the result strictly using the JSON schema provided.\nDO NOT use placeholder text; use the actual Title, Author, and Synopsis from the list.",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        784,
+        -272
+      ],
+      "id": "23f5d020-921a-43e0-8322-4e7c375ea281",
+      "name": "BookFilter"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "BookThemeIdentifier",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "getReadingHistory": {
+      "ai_tool": [
+        [
+          {
+            "node": "BookListGenerator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "BookThemeIdentifier",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BookListGenerator": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BookThemeIdentifier": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "BookThemeIdentifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "BookListGenerator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "BookListGenerator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many database pages in Notion": {
+      "ai_tool": [
+        [
+          {
+            "node": "BookThemeIdentifier",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "BookFilter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "BookListGenerator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "BookFilter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser2": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "BookFilter",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "AddBooksToNotion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AddBooksToNotion": {
+      "main": [
+        [
+          {
+            "node": "ConfirmSuccess",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BookFilter": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "799eda10-63b0-4eea-9e89-d1d6ee63ee38",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7935a667299e9983d9899009941cf160279e7b616c87875a57b3234c34f68139"
+  },
+  "id": "AHRo7HIlZr3DMVZv",
+  "tags": []
+}
